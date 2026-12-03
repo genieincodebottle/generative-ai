@@ -32,7 +32,8 @@ Concretely, the server exposes three tools:
 ## 2. Search providers - the default needs no key
 
 When no provider is specified, the server uses Tavily if its key is set, then
-SerpApi if its key is set, otherwise DuckDuckGo. Parallel and Keenable are opt-in only:
+SerpApi if its key is set, otherwise DuckDuckGo. Parallel, Keenable and
+SpecStream are opt-in only:
 
 | Provider | Needs | Notes |
 |---|---|---|
@@ -41,6 +42,7 @@ SerpApi if its key is set, otherwise DuckDuckGo. Parallel and Keenable are opt-i
 | Keenable | nothing | opt-in REST search with snippets; a key lifts the hourly limit |
 | Tavily | a free key | better snippets, and returns a synthesised answer |
 | SerpApi | a paid key | real Google SERP features |
+| SpecStream | a paid key | opt-in REST search; never the default, even with a key |
 
 An earlier version of this project supported **SerpApi only** and refused to do
 anything without `SERPAPI_API_KEY`. That is a hard stop before you have seen a
@@ -50,7 +52,7 @@ arrives later without warning. DuckDuckGo removes that dependency entirely.
 Pick one explicitly if you want to:
 
 ```python
-web_search(query="...", provider="duckduckgo")   # or "parallel", "keenable", "tavily", "serpapi"
+web_search(query="...", provider="duckduckgo")   # or "parallel", "keenable", "tavily", "serpapi", "specstream"
 ```
 
 For example, in the MCP client example below, select Parallel explicitly:
@@ -81,6 +83,15 @@ per hour per IP ([rate limits](https://docs.keenable.ai/rate-limits)) and are
 logged with the query and IP. Set `KEENABLE_API_KEY` to send it as `X-API-Key`
 and lift the hourly limit. Errors are returned to the caller, never retried
 with another provider.
+
+`provider="specstream"` calls [SpecStream](https://specstream.ai)'s
+`/v1/web-search` endpoint and needs `SPECSTREAM_API_KEY`, sent as a Bearer
+credential. It asks for the fast tier (`speed=fast`) and up to 20 results, and
+uses each source's snippet, or its highlights when there is no snippet. Setting
+the key only makes it available: the default stays as above. A missing key, a
+rejected key (401), no credit left (402) or a busy server (429) comes back as a
+`Search error` with SpecStream's own message, never retried with another
+provider.
 
 ## 3. Run it
 

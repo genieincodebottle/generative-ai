@@ -12,6 +12,7 @@ Providers, in order of what they ask of you:
     keenable     no key, opt-in
     tavily       free key
     serpapi      paid key
+    specstream   paid key, opt-in
 
 Run it:  python web_search_mcp_server.py --port 8000
 """
@@ -40,7 +41,8 @@ async def web_search(query: str, num_results: int = 5,
     Args:
         query: The search query.
         num_results: How many results to return (1-25).
-        provider: "duckduckgo", "parallel" or "keenable" (no key), "tavily", or "serpapi".
+        provider: "duckduckgo", "parallel" or "keenable" (no key), "tavily",
+            "serpapi", or "specstream".
             Defaults to the best one your environment can actually use.
         location: Localised results. SerpApi only; ignored elsewhere.
 
@@ -70,7 +72,8 @@ async def list_providers() -> str:
                         ("parallel", "no key, opt-in"),
                         ("keenable", "no key, opt-in"),
                         ("tavily", "TAVILY_API_KEY"),
-                        ("serpapi", "SERPAPI_API_KEY")):
+                        ("serpapi", "SERPAPI_API_KEY"),
+                        ("specstream", "SPECSTREAM_API_KEY, opt-in")):
         mark = "available" if name in available else f"needs {needs}"
         lines.append(f"  {name:12s} {mark}")
     return "\n".join(lines)

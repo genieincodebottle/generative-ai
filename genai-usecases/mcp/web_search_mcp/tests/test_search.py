@@ -65,7 +65,8 @@ class ParallelTests(unittest.TestCase):
 
     def test_missing_keys_do_not_fall_back(self):
         with patch.object(search, "_search_parallel") as parallel:
-            for provider, key in [("tavily", "TAVILY_API_KEY"), ("serpapi", "SERPAPI_API_KEY")]:
+            for provider, key in [("tavily", "TAVILY_API_KEY"), ("serpapi", "SERPAPI_API_KEY"),
+                                  ("specstream", "SPECSTREAM_API_KEY")]:
                 with self.assertRaisesRegex(search.SearchError, key):
                     search.search_sync("q", provider=provider)
             parallel.assert_not_called()
