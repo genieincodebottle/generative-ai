@@ -1,0 +1,8 @@
+# MCP client (Floo hosts the server, so no server-side packages are needed)
+fastmcp>=2.8.1
+mcp>=1.9.4
+
+# UI and LLM client
+streamlit>=1.45.1
+google-genai>=1.20.0
+python-dotenv>=1.1.0
