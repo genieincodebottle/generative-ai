@@ -60,6 +60,21 @@ and a `SERPAPI_API_KEY` ([free tier](https://serpapi.com/manage-api-key)).
 See [`web_search_mcp/README.md`](./web_search_mcp/README.md) for setup and how
 it works.
 
+### [`floo_mcp/`](./floo_mcp/) - Gemini client for Floo's remote MCP server
+
+The other half of MCP: no local server at all. A Gemini-powered Streamlit
+client points at a **remote, hosted** MCP server,
+[Floo](https://getfloo.com/docs/guides/mcp), which exposes 40 tools for
+building and running production web apps (hosting, Postgres, auth, scheduled
+jobs and storage). It shows how the same client pattern works when the
+server is owned by someone else and reached over Streamable HTTP with auth.
+
+**What you need:** a `FLOO_KEY` (your Floo API key, sent as a Bearer header;
+OAuth is also supported) and a `GEMINI_API_KEY`
+([free tier](https://aistudio.google.com/app/apikey)).
+
+See [`floo_mcp/README.md`](./floo_mcp/README.md) for setup and how it works.
+
 ## Where MCP fits alongside the rest of this repo
 
 | If you want | Look at |
