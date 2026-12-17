@@ -94,6 +94,7 @@ Your go-to hub for end-to-end GenAI learning. ⭐ Star this repo to stay updated
 - **[agent-manager](https://github.com/YoanWai/agent-manager)** - Terminal UI that runs coding-agent CLIs such as Claude Code, Codex and Gemini CLI side by side, each in its own persistent tmux session, with live status, git worktrees and diff review
 - **[deed.page](https://github.com/f-o-x11/deed-page-skill)** - Agent skill and remote MCP server that let a coding agent publish an HTML page or small static site to a public URL with one API call
 - **[HealthVietnam](https://github.com/healthvietnam/healthvietnam.com)** - Five clinical and nutrition Agent Skills (`SKILL.md`) plus a zero-auth remote MCP server (`https://healthvietnam.com/mcp`) giving AI agents access to evidence-based medical guides, 37 stateless clinical calculators, and a 15-language health knowledge directory
+- **[SeedTopic MCP](https://github.com/Pocketaigc/seedtopic-mcp)** - Zero-dependency Python 3.10+ stdio MCP server (MIT, `v0.2.0`) with an offline zero-key `--demo` mode giving AI agents 7 tools for Reddit subreddit rule catalog lookup, zero-credit deletion-risk and order previews, logged-out visibility verification, and post/comment order management
 
 ### 💬 Conversational AI
 - **[Chatbot with Memory](./genai-usecases/chatbot-with-memory/)** - PDF chatbot using local models with persistent conversation memory
