@@ -93,6 +93,7 @@ Your go-to hub for end-to-end GenAI learning. ⭐ Star this repo to stay updated
 - **[YYLO](https://github.com/yylo-dev/yylo)** - Command-line orchestrator for coding agents with typed task, validation, merge, and release-readiness boundaries in a dedicated branch/worktree
 - **[agent-manager](https://github.com/YoanWai/agent-manager)** - Terminal UI that runs coding-agent CLIs such as Claude Code, Codex and Gemini CLI side by side, each in its own persistent tmux session, with live status, git worktrees and diff review
 - **[deed.page](https://github.com/f-o-x11/deed-page-skill)** - Agent skill and remote MCP server that let a coding agent publish an HTML page or small static site to a public URL with one API call
+- **[HealthVietnam](https://github.com/healthvietnam/healthvietnam.com)** - Five clinical and nutrition Agent Skills (`SKILL.md`) plus a zero-auth remote MCP server (`https://healthvietnam.com/mcp`) giving AI agents access to evidence-based medical guides, 37 stateless clinical calculators, and a 15-language health knowledge directory
 
 ### 💬 Conversational AI
 - **[Chatbot with Memory](./genai-usecases/chatbot-with-memory/)** - PDF chatbot using local models with persistent conversation memory
