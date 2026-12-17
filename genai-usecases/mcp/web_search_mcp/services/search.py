@@ -4,13 +4,14 @@ Import nothing from `fastmcp`, `streamlit` or `fastapi` here. That rule is what
 lets the whole search layer be tested with no server running, and it is why the
 MCP tool in `web_search_mcp_server.py` is a thin wrapper over these functions.
 
-Five providers, with different setup requirements:
+Six providers, with different setup requirements:
 
     DuckDuckGo   no key at all        <- the default
     Parallel     no key, opt-in       <- Unified MCP search
     Keenable     no key, opt-in       <- REST search, optional key
     Tavily       free key             <- better snippets, built for RAG
     SerpApi      paid key             <- real Google SERP features
+    SpecStream   paid key, opt-in     <- REST search with dated sources
 
 The original server supported SerpApi only, and refused to do anything without
 `SERPAPI_API_KEY`. That is a hard stop before a reader has seen the project
@@ -56,6 +57,10 @@ def serpapi_key() -> str | None:
     return os.getenv("SERPAPI_API_KEY") or None
 
 
+def specstream_key() -> str | None:
+    return os.getenv("SPECSTREAM_API_KEY") or None
+
+
 def available_providers() -> list[str]:
     """Which providers can actually run right now.
 
@@ -66,6 +71,8 @@ def available_providers() -> list[str]:
         providers.append("tavily")
     if serpapi_key():
         providers.append("serpapi")
+    if specstream_key():
+        providers.append("specstream")
     return providers
 
 
@@ -317,6 +324,80 @@ def _search_keenable(query: str, num_results: int) -> SearchResponse:
     return SearchResponse(query=query, provider="keenable", results=results[:num_results])
 
 
+# SpecStream is opt-in even when its key is set: default_provider() never
+# picks it. speed=fast is the cheaper tier; results sit under data.sources.
+SPECSTREAM_SEARCH_URL = "https://api.specstream.ai/v1/web-search"
+SPECSTREAM_MAX_RESULTS = 20
+
+
+def _specstream_error_message(response) -> str:
+    """The `error.message` of a SpecStream error body, or "" if there is none."""
+    try:
+        payload = response.json()
+    except ValueError:
+        return ""
+    error = payload.get("error") if isinstance(payload, dict) else None
+    message = error.get("message") if isinstance(error, dict) else None
+    return message if isinstance(message, str) else ""
+
+
+def _search_specstream(query: str, num_results: int) -> SearchResponse:
+    """Opt-in SpecStream search. Needs SPECSTREAM_API_KEY.
+
+    Errors are raised, never answered by another provider.
+    """
+    import requests
+
+    key = specstream_key()
+    if not key:
+        raise SearchError("SPECSTREAM_API_KEY is not set.")
+
+    try:
+        response = requests.get(
+            SPECSTREAM_SEARCH_URL,
+            params={"q": query,
+                    "num": min(num_results, SPECSTREAM_MAX_RESULTS),
+                    "speed": "fast"},
+            headers={"Authorization": f"Bearer {key}"},
+            timeout=30,
+            allow_redirects=False,
+        )
+        if response.is_redirect:
+            raise SearchError("SpecStream redirects are not supported.")
+        if response.status_code >= 400:
+            hint = {
+                401: "Check SPECSTREAM_API_KEY.",
+                402: "The SpecStream account is out of credit.",
+                429: "SpecStream is busy; retry after "
+                     f"{response.headers.get('Retry-After', 'a few')} seconds.",
+            }.get(response.status_code, "")
+            detail = _specstream_error_message(response)
+            raise SearchError(" ".join(part for part in (
+                f"SpecStream rejected the request ({response.status_code}).",
+                detail, hint) if part))
+        payload = response.json()
+    except (requests.RequestException, ValueError) as exc:
+        raise SearchError(f"SpecStream request failed: {exc}") from exc
+
+    data = payload.get("data") if isinstance(payload, dict) else None
+    sources = data.get("sources") if isinstance(data, dict) else None
+    results = []
+    for hit in sources if isinstance(sources, list) else []:
+        if not isinstance(hit, dict):
+            continue
+        url = hit.get("url")
+        if not isinstance(url, str) or not url.startswith(("https://", "http://")):
+            continue
+        snippet = hit.get("snippet")
+        if not isinstance(snippet, str) or not snippet:
+            highlights = hit.get("highlights")
+            snippet = " ".join(h for h in highlights if isinstance(h, str)) \
+                if isinstance(highlights, list) else ""
+        results.append(SearchResult(title=hit.get("title") or url, link=url,
+                                    snippet=snippet))
+    return SearchResponse(query=query, provider="specstream", results=results[:num_results])
+
+
 def _search_tavily(query: str, num_results: int) -> SearchResponse:
     import requests
 
@@ -437,6 +518,8 @@ def search_sync(query: str, num_results: int = 5, provider: str | None = None,
         return _search_tavily(query, num_results)
     if provider == "serpapi":
         return _search_serpapi(query, num_results, location)
+    if provider == "specstream":
+        return _search_specstream(query, num_results)
     raise SearchError(
         f"Unknown provider: {provider}. "
         f"Available: {', '.join(available_providers())}"
