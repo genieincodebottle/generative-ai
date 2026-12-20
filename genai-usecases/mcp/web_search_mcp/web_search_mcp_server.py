@@ -10,6 +10,7 @@ Providers, in order of what they ask of you:
     duckduckgo   no key at all   <- works out of the box
     parallel     no key, opt-in
     keenable     no key, opt-in
+    contextdev   no key, opt-in
     tavily       free key
     serpapi      paid key
     specstream   paid key, opt-in
@@ -41,8 +42,9 @@ async def web_search(query: str, num_results: int = 5,
     Args:
         query: The search query.
         num_results: How many results to return (1-25).
-        provider: "duckduckgo", "parallel" or "keenable" (no key), "tavily",
-            "serpapi", or "specstream".
+        provider: "duckduckgo", "parallel", "keenable" or "contextdev" (no
+            key required), "tavily", "serpapi", or "specstream".
+            Context.dev accepts up to 500 characters and 10 results without a key.
             Defaults to the best one your environment can actually use.
         location: Localised results. SerpApi only; ignored elsewhere.
 
@@ -71,6 +73,7 @@ async def list_providers() -> str:
     for name, needs in (("duckduckgo", "no key"),
                         ("parallel", "no key, opt-in"),
                         ("keenable", "no key, opt-in"),
+                        ("contextdev", "no key, opt-in"),
                         ("tavily", "TAVILY_API_KEY"),
                         ("serpapi", "SERPAPI_API_KEY"),
                         ("specstream", "SPECSTREAM_API_KEY, opt-in")):

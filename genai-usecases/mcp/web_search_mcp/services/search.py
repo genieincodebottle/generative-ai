@@ -4,11 +4,12 @@ Import nothing from `fastmcp`, `streamlit` or `fastapi` here. That rule is what
 lets the whole search layer be tested with no server running, and it is why the
 MCP tool in `web_search_mcp_server.py` is a thin wrapper over these functions.
 
-Six providers, with different setup requirements:
+Seven providers, with different setup requirements:
 
     DuckDuckGo   no key at all        <- the default
     Parallel     no key, opt-in       <- Unified MCP search
     Keenable     no key, opt-in       <- REST search, optional key
+    Context.dev  no key, opt-in       <- web search, optional key
     Tavily       free key             <- better snippets, built for RAG
     SerpApi      paid key             <- real Google SERP features
     SpecStream   paid key, opt-in     <- REST search with dated sources
@@ -66,7 +67,7 @@ def available_providers() -> list[str]:
 
     DuckDuckGo is always listed: it needs no key. That is the point.
     """
-    providers = ["duckduckgo", "parallel", "keenable"]
+    providers = ["duckduckgo", "parallel", "keenable", "contextdev"]
     if tavily_key():
         providers.append("tavily")
     if serpapi_key():
@@ -324,6 +325,76 @@ def _search_keenable(query: str, num_results: int) -> SearchResponse:
     return SearchResponse(query=query, provider="keenable", results=results[:num_results])
 
 
+CONTEXT_DEV_SEARCH_URL = "https://api.context.dev/v1/search"
+CONTEXT_DEV_KEYLESS_LIMIT = 10
+
+
+def _search_contextdev(query: str, num_results: int) -> SearchResponse:
+    """Search the Context.dev web index only when explicitly selected."""
+    from urllib.parse import urlsplit
+
+    import requests
+
+    if len(query) > 500:
+        raise SearchError("Context.dev web searches accept up to 500 characters.")
+
+    key = os.getenv("CONTEXT_DEV_API_KEY", "").strip()
+    limit = num_results if key else min(num_results, CONTEXT_DEV_KEYLESS_LIMIT)
+    try:
+        response = requests.post(
+            CONTEXT_DEV_SEARCH_URL,
+            json={"query": query, "limit": limit},
+            headers={"Authorization": f"Bearer {key}"} if key else {},
+            timeout=30,
+            allow_redirects=False,
+        )
+        if response.status_code != 200:
+            hint = {
+                401: "Check CONTEXT_DEV_API_KEY.",
+                402: "Check your Context.dev credit balance.",
+                403: "Check your Context.dev access permissions.",
+                429: "Rate limit reached. Try again later.",
+            }.get(response.status_code, "")
+            raise SearchError(
+                f"Context.dev search failed ({response.status_code}). {hint}".strip()
+            )
+        payload = response.json()
+    except (requests.RequestException, ValueError) as exc:
+        # The MCP tool returns errors as text. Keep headers and raw responses private.
+        raise SearchError("Context.dev request failed or returned invalid JSON.") from exc
+
+    hits = payload.get("results") if isinstance(payload, dict) else None
+    if not isinstance(hits, list):
+        raise SearchError("Context.dev returned an invalid results list.")
+
+    results = []
+    for hit in hits:
+        if not isinstance(hit, dict) or not isinstance(hit.get("url"), str):
+            continue
+        url = hit["url"].strip()
+        try:
+            parts = urlsplit(url)
+        except ValueError:
+            continue
+        if (parts.scheme not in ("http", "https") or not parts.hostname
+                or parts.username is not None or any(c.isspace() for c in url)):
+            continue
+        title = hit.get("title")
+        snippet = hit.get("description")
+        if not isinstance(snippet, str) or not snippet.strip():
+            highlights = hit.get("highlights")
+            snippet = ""
+            if isinstance(highlights, list):
+                snippet = " ".join(h for h in highlights if isinstance(h, str))
+        results.append(SearchResult(
+            title=title.strip() if isinstance(title, str) and title.strip() else url,
+            link=url, snippet=snippet,
+        ))
+        if len(results) == limit:
+            break
+    return SearchResponse(query=query, provider="contextdev", results=results)
+
+
 # SpecStream is opt-in even when its key is set: default_provider() never
 # picks it. speed=fast is the cheaper tier; results sit under data.sources.
 SPECSTREAM_SEARCH_URL = "https://api.specstream.ai/v1/web-search"
@@ -514,6 +585,8 @@ def search_sync(query: str, num_results: int = 5, provider: str | None = None,
         return _search_parallel(query, num_results)
     if provider == "keenable":
         return _search_keenable(query, num_results)
+    if provider == "contextdev":
+        return _search_contextdev(query, num_results)
     if provider == "tavily":
         return _search_tavily(query, num_results)
     if provider == "serpapi":
