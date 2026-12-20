@@ -32,14 +32,15 @@ Concretely, the server exposes three tools:
 ## 2. Search providers - the default needs no key
 
 When no provider is specified, the server uses Tavily if its key is set, then
-SerpApi if its key is set, otherwise DuckDuckGo. Parallel, Keenable and
-SpecStream are opt-in only:
+SerpApi if its key is set, otherwise DuckDuckGo. Parallel, Keenable,
+Context.dev and SpecStream are opt-in only:
 
 | Provider | Needs | Notes |
 |---|---|---|
 | **DuckDuckGo** | **nothing** | the default when no key is set |
 | Parallel | nothing | opt-in Unified MCP search with source excerpts |
 | Keenable | nothing | opt-in REST search with snippets; a key lifts the hourly limit |
+| Context.dev | nothing | opt-in web search with source URLs and descriptions |
 | Tavily | a free key | better snippets, and returns a synthesised answer |
 | SerpApi | a paid key | real Google SERP features |
 | SpecStream | a paid key | opt-in REST search; never the default, even with a key |
@@ -52,7 +53,8 @@ arrives later without warning. DuckDuckGo removes that dependency entirely.
 Pick one explicitly if you want to:
 
 ```python
-web_search(query="...", provider="duckduckgo")   # or "parallel", "keenable", "tavily", "serpapi", "specstream"
+# Also available: "parallel", "keenable", "contextdev", "tavily", "serpapi", "specstream"
+web_search(query="...", provider="duckduckgo")
 ```
 
 For example, in the MCP client example below, select Parallel explicitly:
@@ -93,6 +95,42 @@ rejected key (401), no credit left (402) or a busy server (429) comes back as a
 `Search error` with SpecStream's own message, never retried with another
 provider.
 
+### Try Context.dev without starting a server
+
+[Context.dev](https://docs.context.dev/api-reference/web-scraping/search) is a
+search API for finding public web pages. Select `provider="contextdev"` when
+you want the MCP tool to return titles, links and short descriptions from its
+web index. The tool sends your query and requested result count to Context.dev.
+Use public search terms and keep private data out of the query.
+
+After the installation step below, run this example from the
+`web_search_mcp` directory. It calls the registered tool in-process, so you
+can inspect its output without Gemini or Streamlit.
+
+```python
+import asyncio
+from fastmcp import Client
+from web_search_mcp_server import mcp
+
+async def main():
+    async with Client(mcp) as client:
+        result = await client.call_tool("web_search", {
+            "query": "Python asyncio task groups",
+            "provider": "contextdev",
+            "num_results": 3,
+        })
+        print(result.content[0].text)
+
+asyncio.run(main())
+```
+
+Look for `(via contextdev)` followed by up to three numbered sources.
+[Keyless search](https://docs.context.dev/keyless) is rate limited, free and
+capped at 10 results. To use your account credits and request up to the tool's
+25-result limit, set `CONTEXT_DEV_API_KEY` in `.env`. Queries may contain up
+to 500 characters in either mode. If a request fails, the tool returns a
+`Search error`. It never retries anonymously or switches providers.
+
 ## 3. Run it
 
 ### Install
@@ -131,7 +169,7 @@ It prints the provider it will use, so you know before you send a query:
 
 ```
 Default provider : duckduckgo
-Available        : duckduckgo, parallel, keenable
+Available        : duckduckgo, parallel, keenable, contextdev
 No API key is required - DuckDuckGo is used when no key is set.
 ```
 
