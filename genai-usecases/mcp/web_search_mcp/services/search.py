@@ -4,7 +4,7 @@ Import nothing from `fastmcp`, `streamlit` or `fastapi` here. That rule is what
 lets the whole search layer be tested with no server running, and it is why the
 MCP tool in `web_search_mcp_server.py` is a thin wrapper over these functions.
 
-Seven providers, with different setup requirements:
+Eight providers, with different setup requirements:
 
     DuckDuckGo   no key at all        <- the default
     Parallel     no key, opt-in       <- Unified MCP search
@@ -13,6 +13,7 @@ Seven providers, with different setup requirements:
     Tavily       free key             <- better snippets, built for RAG
     SerpApi      paid key             <- real Google SERP features
     SpecStream   paid key, opt-in     <- REST search with dated sources
+    SearchApi    key, opt-in          <- Google results over REST
 
 The original server supported SerpApi only, and refused to do anything without
 `SERPAPI_API_KEY`. That is a hard stop before a reader has seen the project
@@ -62,6 +63,10 @@ def specstream_key() -> str | None:
     return os.getenv("SPECSTREAM_API_KEY") or None
 
 
+def searchapi_key() -> str | None:
+    return os.getenv("SEARCHAPI_API_KEY") or None
+
+
 def available_providers() -> list[str]:
     """Which providers can actually run right now.
 
@@ -74,6 +79,8 @@ def available_providers() -> list[str]:
         providers.append("serpapi")
     if specstream_key():
         providers.append("specstream")
+    if searchapi_key():
+        providers.append("searchapi")
     return providers
 
 
@@ -469,6 +476,107 @@ def _search_specstream(query: str, num_results: int) -> SearchResponse:
     return SearchResponse(query=query, provider="specstream", results=results[:num_results])
 
 
+# SearchApi is opt-in even when its key is set: default_provider() never
+# picks it. Google serves up to 10 organic results per page, so larger requests
+# read the next pages, up to SEARCHAPI_MAX_PAGES.
+SEARCHAPI_SEARCH_URL = "https://www.searchapi.io/api/v1/search"
+SEARCHAPI_MAX_PAGES = 3
+SEARCHAPI_NO_RESULTS = "Google didn't return any results."
+
+
+def _searchapi_page(key: str, query: str, page: int,
+                    location: str | None) -> dict:
+    """One page of SearchApi Google results; {} when Google found nothing."""
+    import requests
+
+    params = {"engine": "google", "q": query}
+    if page > 1:
+        params["page"] = page
+    if location:
+        params["location"] = location
+    try:
+        response = requests.get(
+            SEARCHAPI_SEARCH_URL,
+            params=params,
+            headers={"Authorization": f"Bearer {key}"},
+            timeout=30,
+            allow_redirects=False,
+        )
+        if response.is_redirect:
+            raise SearchError("SearchApi redirects are not supported.")
+        try:
+            payload = response.json()
+        except ValueError:
+            payload = None
+        error = payload.get("error") if isinstance(payload, dict) else None
+        if response.status_code >= 400:
+            hint = {
+                401: "Check SEARCHAPI_API_KEY.",
+                429: "SearchApi rate limit reached; try again later.",
+            }.get(response.status_code, "")
+            raise SearchError(" ".join(part for part in (
+                f"SearchApi rejected the request ({response.status_code}).",
+                error if isinstance(error, str) else "", hint) if part))
+        if not isinstance(payload, dict):
+            raise SearchError("SearchApi returned invalid JSON.")
+    except requests.RequestException as exc:
+        raise SearchError(f"SearchApi request failed: {exc}") from exc
+    if error == SEARCHAPI_NO_RESULTS:
+        return {}
+    if error:
+        raise SearchError(f"SearchApi search failed: {error}")
+    return payload
+
+
+def _search_searchapi(query: str, num_results: int,
+                      location: str | None = None) -> SearchResponse:
+    """Opt-in SearchApi (Google) search. Needs SEARCHAPI_API_KEY.
+
+    Errors are raised, never answered by another provider. If a later page
+    fails, the results already read are returned.
+    """
+    key = searchapi_key()
+    if not key:
+        raise SearchError("SEARCHAPI_API_KEY is not set.")
+
+    answer = ""
+    results = []
+    for page in range(1, SEARCHAPI_MAX_PAGES + 1):
+        try:
+            payload = _searchapi_page(key, query, page, location)
+        except SearchError:
+            if page == 1:
+                raise
+            break
+        if page == 1:
+            box = payload.get("answer_box")
+            if isinstance(box, dict):
+                answer = box.get("answer") or box.get("snippet") or ""
+                answer = answer if isinstance(answer, str) else ""
+        hits = payload.get("organic_results")
+        if not isinstance(hits, list) or not hits:
+            break
+        for hit in hits:
+            if not isinstance(hit, dict):
+                continue
+            url = hit.get("link")
+            if not isinstance(url, str) or not url.startswith(("https://", "http://")):
+                continue
+            title = hit.get("title") if isinstance(hit.get("title"), str) else ""
+            # Many links are google.com/goto redirects; name the real site.
+            domain = hit.get("domain")
+            if url.startswith("https://www.google.com/goto?") and isinstance(domain, str) \
+                    and domain:
+                title = f"{title} ({domain})" if title else domain
+            snippet = hit.get("snippet")
+            results.append(SearchResult(title=title or url, link=url,
+                                        snippet=snippet if isinstance(snippet, str) else ""))
+        if len(results) >= num_results:
+            break
+    return SearchResponse(query=query, provider="searchapi", answer=answer,
+                          results=results[:num_results])
+
+
 def _search_tavily(query: str, num_results: int) -> SearchResponse:
     import requests
 
@@ -593,6 +701,8 @@ def search_sync(query: str, num_results: int = 5, provider: str | None = None,
         return _search_serpapi(query, num_results, location)
     if provider == "specstream":
         return _search_specstream(query, num_results)
+    if provider == "searchapi":
+        return _search_searchapi(query, num_results, location)
     raise SearchError(
         f"Unknown provider: {provider}. "
         f"Available: {', '.join(available_providers())}"
