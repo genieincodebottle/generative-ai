@@ -4,7 +4,7 @@ Import nothing from `fastmcp`, `streamlit` or `fastapi` here. That rule is what
 lets the whole search layer be tested with no server running, and it is why the
 MCP tool in `web_search_mcp_server.py` is a thin wrapper over these functions.
 
-Eight providers, with different setup requirements:
+Nine providers, with different setup requirements:
 
     DuckDuckGo   no key at all        <- the default
     Parallel     no key, opt-in       <- Unified MCP search
@@ -14,6 +14,7 @@ Eight providers, with different setup requirements:
     SerpApi      paid key             <- real Google SERP features
     SpecStream   paid key, opt-in     <- REST search with dated sources
     SearchApi    key, opt-in          <- Google results over REST
+    TinyFish     key, opt-in          <- TinySearch, a search API for agents
 
 The original server supported SerpApi only, and refused to do anything without
 `SERPAPI_API_KEY`. That is a hard stop before a reader has seen the project
@@ -67,6 +68,10 @@ def searchapi_key() -> str | None:
     return os.getenv("SEARCHAPI_API_KEY") or None
 
 
+def tinyfish_key() -> str | None:
+    return os.getenv("TINYFISH_API_KEY", "").strip() or None
+
+
 def available_providers() -> list[str]:
     """Which providers can actually run right now.
 
@@ -81,6 +86,8 @@ def available_providers() -> list[str]:
         providers.append("specstream")
     if searchapi_key():
         providers.append("searchapi")
+    if tinyfish_key():
+        providers.append("tinyfish")
     return providers
 
 
@@ -577,6 +584,90 @@ def _search_searchapi(query: str, num_results: int,
                           results=results[:num_results])
 
 
+# TinyFish is opt-in even when its key is set: default_provider() never picks
+# it. The API has no count parameter, so pages are read until enough results.
+TINYFISH_SEARCH_URL = "https://api.search.tinyfish.ai"
+TINYFISH_MAX_PAGES = 3
+TINYFISH_MAX_QUERY = 2000
+
+
+def _tinyfish_page(key: str, query: str, page: int) -> list:
+    """One page of TinySearch results (page numbers start at 0)."""
+    import requests
+
+    params = {"query": query}
+    if page:
+        params["page"] = page
+    try:
+        response = requests.get(
+            TINYFISH_SEARCH_URL,
+            params=params,
+            headers={"X-API-Key": key, "X-TF-Client-Name": "genai-web-search-mcp"},
+            timeout=30,
+            allow_redirects=False,
+        )
+        if response.status_code != 200:
+            hint = {
+                401: "Check TINYFISH_API_KEY.",
+                402: "No TinyFish credits left.",
+                403: "TinyFish refused the request.",
+                429: "TinyFish rate limit reached; try again later.",
+            }.get(response.status_code, "")
+            raise SearchError(
+                f"TinyFish search failed ({response.status_code}). {hint}".strip())
+        payload = response.json()
+    except (requests.RequestException, ValueError) as exc:
+        # The MCP tool returns errors as text. Keep headers and raw responses private.
+        raise SearchError("TinyFish request failed or returned invalid JSON.") from exc
+    hits = payload.get("results") if isinstance(payload, dict) else None
+    if hits is None:
+        return []
+    if not isinstance(hits, list):
+        raise SearchError("TinyFish returned an invalid results list.")
+    return hits
+
+
+def _search_tinyfish(query: str, num_results: int) -> SearchResponse:
+    """Opt-in TinySearch (TinyFish) web search. Needs TINYFISH_API_KEY.
+
+    No location or language is sent, so results default to US/English.
+    Errors are raised, never answered by another provider.
+    """
+    key = tinyfish_key()
+    if not key:
+        raise SearchError("TINYFISH_API_KEY is not set.")
+    # requests quotes a malformed header value in its error text.
+    if not all("!" <= c <= "~" for c in key):
+        raise SearchError("TINYFISH_API_KEY contains characters a header cannot carry.")
+    if len(query) > TINYFISH_MAX_QUERY:
+        raise SearchError(f"TinyFish searches accept up to {TINYFISH_MAX_QUERY} characters.")
+
+    results = []
+    for page in range(TINYFISH_MAX_PAGES):
+        try:
+            hits = _tinyfish_page(key, query, page)
+        except SearchError:
+            if page == 0:
+                raise
+            break
+        if not hits:
+            break
+        for hit in hits:
+            if not isinstance(hit, dict):
+                continue
+            url = hit.get("url")
+            if not isinstance(url, str) or not url.startswith(("https://", "http://")):
+                continue
+            title = hit.get("title")
+            snippet = hit.get("snippet")
+            results.append(SearchResult(
+                title=title.strip() if isinstance(title, str) and title.strip() else url,
+                link=url, snippet=snippet if isinstance(snippet, str) else ""))
+        if len(results) >= num_results:
+            break
+    return SearchResponse(query=query, provider="tinyfish", results=results[:num_results])
+
+
 def _search_tavily(query: str, num_results: int) -> SearchResponse:
     import requests
 
@@ -703,6 +794,8 @@ def search_sync(query: str, num_results: int = 5, provider: str | None = None,
         return _search_specstream(query, num_results)
     if provider == "searchapi":
         return _search_searchapi(query, num_results, location)
+    if provider == "tinyfish":
+        return _search_tinyfish(query, num_results)
     raise SearchError(
         f"Unknown provider: {provider}. "
         f"Available: {', '.join(available_providers())}"
