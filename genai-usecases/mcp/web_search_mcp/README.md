@@ -33,7 +33,7 @@ Concretely, the server exposes three tools:
 
 When no provider is specified, the server uses Tavily if its key is set, then
 SerpApi if its key is set, otherwise DuckDuckGo. Parallel, Keenable,
-Context.dev and SpecStream are opt-in only:
+Context.dev, SpecStream and SearchApi are opt-in only:
 
 | Provider | Needs | Notes |
 |---|---|---|
@@ -44,6 +44,7 @@ Context.dev and SpecStream are opt-in only:
 | Tavily | a free key | better snippets, and returns a synthesised answer |
 | SerpApi | a paid key | real Google SERP features |
 | SpecStream | a paid key | opt-in REST search; never the default, even with a key |
+| SearchApi | a key | opt-in Google results over REST; never the default, even with a key |
 
 An earlier version of this project supported **SerpApi only** and refused to do
 anything without `SERPAPI_API_KEY`. That is a hard stop before you have seen a
@@ -53,7 +54,8 @@ arrives later without warning. DuckDuckGo removes that dependency entirely.
 Pick one explicitly if you want to:
 
 ```python
-# Also available: "parallel", "keenable", "contextdev", "tavily", "serpapi", "specstream"
+# Also available: "parallel", "keenable", "contextdev", "tavily", "serpapi", "specstream",
+# "searchapi"
 web_search(query="...", provider="duckduckgo")
 ```
 
@@ -94,6 +96,17 @@ the key only makes it available: the default stays as above. A missing key, a
 rejected key (401), no credit left (402) or a busy server (429) comes back as a
 `Search error` with SpecStream's own message, never retried with another
 provider.
+
+`provider="searchapi"` calls [SearchApi](https://www.searchapi.io/docs/google)'s
+Google search endpoint and needs `SEARCHAPI_API_KEY`, sent as a Bearer
+credential. Google returns up to 10 organic results per page, so asking for
+more reads the next pages (at most 3). `location` is passed through, as with
+SerpApi, and a featured answer becomes the `Answer` line. Many links come back
+as `google.com/goto?url=...` redirects; for those the result title ends with
+the publisher's domain, so you can still see the source. Setting the key only
+makes it available: the default stays as above. A missing or rejected key
+(401) or a rate limit (429) comes back as a `Search error` with SearchApi's own
+message, never retried with another provider.
 
 ### Try Context.dev without starting a server
 
