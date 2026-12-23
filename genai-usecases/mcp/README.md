@@ -75,6 +75,21 @@ OAuth is also supported) and a `GEMINI_API_KEY`
 
 See [`floo_mcp/README.md`](./floo_mcp/README.md) for setup and how it works.
 
+### [`magic_hour_mcp/`](./magic_hour_mcp/) - Gemini client that asks before it spends
+
+A remote server again, this time with tools that cost money and take minutes:
+[Magic Hour](https://docs.magichour.ai/integration/model-context-protocol)
+generates images, video and audio. The client runs the tool loop itself, shows
+Gemini only the read-only tools until you allow generation, and waits for long
+jobs by project id.
+
+**What you need:** a `MAGIC_HOUR_API_KEY`
+([developer page](https://magichour.ai/developer)) and a `GEMINI_API_KEY`
+([free tier](https://aistudio.google.com/app/apikey)).
+
+See [`magic_hour_mcp/README.md`](./magic_hour_mcp/README.md) for setup and how
+it works.
+
 ## Where MCP fits alongside the rest of this repo
 
 | If you want | Look at |
