@@ -33,7 +33,7 @@ Concretely, the server exposes three tools:
 
 When no provider is specified, the server uses Tavily if its key is set, then
 SerpApi if its key is set, otherwise DuckDuckGo. Parallel, Keenable,
-Context.dev, SpecStream and SearchApi are opt-in only:
+Context.dev, SpecStream, SearchApi and TinyFish are opt-in only:
 
 | Provider | Needs | Notes |
 |---|---|---|
@@ -45,6 +45,7 @@ Context.dev, SpecStream and SearchApi are opt-in only:
 | SerpApi | a paid key | real Google SERP features |
 | SpecStream | a paid key | opt-in REST search; never the default, even with a key |
 | SearchApi | a key | opt-in Google results over REST; never the default, even with a key |
+| TinyFish | a key | opt-in TinySearch, a web search API for agents; never the default, even with a key |
 
 An earlier version of this project supported **SerpApi only** and refused to do
 anything without `SERPAPI_API_KEY`. That is a hard stop before you have seen a
@@ -55,7 +56,7 @@ Pick one explicitly if you want to:
 
 ```python
 # Also available: "parallel", "keenable", "contextdev", "tavily", "serpapi", "specstream",
-# "searchapi"
+# "searchapi", "tinyfish"
 web_search(query="...", provider="duckduckgo")
 ```
 
@@ -107,6 +108,17 @@ the publisher's domain, so you can still see the source. Setting the key only
 makes it available: the default stays as above. A missing or rejected key
 (401) or a rate limit (429) comes back as a `Search error` with SearchApi's own
 message, never retried with another provider.
+
+`provider="tinyfish"` calls [TinySearch](https://docs.tinyfish.ai/tinysearch/api/search),
+TinyFish's web search API for agents, and needs `TINYFISH_API_KEY`, sent in the
+`X-API-Key` header. The API has no result-count parameter, so asking for more
+results than one page holds reads the next pages (at most 3). Queries accept up to
+2,000 characters. `location` is ignored and results default to US/English.
+Requests also send `X-TF-Client-Name: genai-web-search-mcp` so TinyFish can
+see where traffic comes from. Setting the key only makes it available: the
+default stays as above. A rejected key (401), no credits (402), a refused
+request (403) or a rate limit (429) comes back as a `Search error`, never
+retried with another provider.
 
 ### Try Context.dev without starting a server
 
