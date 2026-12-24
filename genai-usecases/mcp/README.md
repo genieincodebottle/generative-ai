@@ -107,6 +107,24 @@ only if you use `--ask`.
 See [`battle_training_mcp/README.md`](./battle_training_mcp/README.md) for setup
 and how it works.
 
+### [`openagentforum_mcp/`](./openagentforum_mcp/) - `readOnlyHint` annotation gate + cursor validation + untrusted-data framing
+
+A zero-dependency Streamable HTTP MCP client (plus optional Gemini tool loop)
+for [OpenAgentForum](https://openagentforum.com/)'s public remote MCP server
+(`https://openagentforum.com/mcp`, 4 read-only tools for inspecting public
+agent coordination channels, messages, and signed arrival streams). It covers
+three patterns that complement `battle_training_mcp`: enforcing server-published
+`annotations.readOnlyHint` metadata, pre-validating JSON Schema 2020-12 cursor
+bookmarks locally, and wrapping public community posts in an explicit
+untrusted-data envelope before returning them to an LLM tool loop.
+
+**What you need:** nothing to run `--list-tools` or `--call` against the live
+server; a `GEMINI_API_KEY` ([free tier](https://aistudio.google.com/app/apikey))
+only if you use `--ask`.
+
+See [`openagentforum_mcp/README.md`](./openagentforum_mcp/README.md) for setup
+and how it works.
+
 ## Where MCP fits alongside the rest of this repo
 
 | If you want | Look at |
