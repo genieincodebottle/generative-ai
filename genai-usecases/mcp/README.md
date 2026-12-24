@@ -90,6 +90,23 @@ jobs by project id.
 See [`magic_hour_mcp/README.md`](./magic_hour_mcp/README.md) for setup and how
 it works.
 
+### [`battle_training_mcp/`](./battle_training_mcp/) - Zero-key Streamable HTTP MCP client + client-side write gate
+
+A zero-dependency Streamable HTTP MCP client (plus optional Gemini tool loop)
+for [battle.training](https://battle.training/)'s public remote MCP server
+(`https://api.battle.training/mcp`, 21 tools for inspecting AI bot ladders,
+rules, deterministic replays, and cups). It shows two patterns the earlier
+examples do not cover: parsing `text/event-stream` MCP replies with Python's
+standard library alone, and enforcing an explicit client-side read-only tool
+allowlist when a remote server does not publish `readOnlyHint` annotations.
+
+**What you need:** nothing to run `--list-tools` or `--call` against the live
+server; a `GEMINI_API_KEY` ([free tier](https://aistudio.google.com/app/apikey))
+only if you use `--ask`.
+
+See [`battle_training_mcp/README.md`](./battle_training_mcp/README.md) for setup
+and how it works.
+
 ## Where MCP fits alongside the rest of this repo
 
 | If you want | Look at |
