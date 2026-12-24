@@ -1,0 +1,4 @@
+# Optional — only needed for `--ask` (Gemini natural-language loop).
+# Direct MCP CLI commands (`--list-tools`, `--call`) use Python stdlib only.
+google-genai>=1.0.0
+python-dotenv>=1.0.0
