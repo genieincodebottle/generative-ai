@@ -107,6 +107,21 @@ only if you use `--ask`.
 See [`battle_training_mcp/README.md`](./battle_training_mcp/README.md) for setup
 and how it works.
 
+### [`martllm_mcp/`](./martllm_mcp/) - Gemini client with a dollar cap the model cannot raise
+
+[MartLLM](https://martllm.com/docs/mcp?ref=agent:genieincodebottle) makes
+pictures, video, music and speech behind one key. The client writes your
+budget into every paid call's `max_cost`, prices the call first with a free
+`quote` tool on a keyless server and refuses it when it does not fit, and adds
+an idempotency key so a repeated call never pays twice.
+
+**What you need:** a `MARTLLM_API_KEY`
+([keys](https://martllm.com/signup?ref=agent:genieincodebottle&next=/dashboard/keys))
+and a `GEMINI_API_KEY` ([free tier](https://aistudio.google.com/app/apikey)).
+
+See [`martllm_mcp/README.md`](./martllm_mcp/README.md) for setup and how it
+works.
+
 ## Where MCP fits alongside the rest of this repo
 
 | If you want | Look at |
